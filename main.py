@@ -74,7 +74,7 @@ def initialize_conversation() -> List[Dict[str, str]]:
 async def get_chatbot_response(conversation_history: List[Dict[str, str]], client: OpenAI) -> str:
     try:
         response = client.chat.completions.create(
-            model="ft:gpt-4o-2024-08-06:fithack::ApKtuxQ1",
+            model="ft:gpt-4o-2024-08-06:fithack:cbt-training-2:ArVgPGq8",
             messages=conversation_history,
             temperature=0.95,
             top_p=0.95,
