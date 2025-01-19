@@ -108,6 +108,7 @@ async def handle_websocket(websocket):
             chatbot_reply = await get_chatbot_response(conversation_history, client)
             await websocket.send(json.dumps({
                 "message": chatbot_reply,
+                "userMessage": user_input,
                 "type": "response"
             }))
 
