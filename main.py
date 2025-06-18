@@ -31,22 +31,7 @@ async def cleanup_http_session():
         await session.close()
         session = None
 
-# Cache configuration loading
-@lru_cache(maxsize=1)
-def load_db_config():
-    db_config_file_path = os.path.join("secrets", "dbAPI.config")
-    db_config = configparser.ConfigParser()
-    db_config.read(db_config_file_path)
-    return db_config['dbAPI']['db_api_key']
-
-@lru_cache(maxsize=1)
-def load_openai_api_key() -> str:
-    config_file_path = os.path.join("secrets", "openai.config")
-    config = configparser.ConfigParser()
-    config.read(config_file_path)
-    return config["openai"]["api_key"]
-
-async def get_user_details(user_id: str) -> dict:
+async def get_user_details(db_x_api_key, user_id: str) -> dict:
     def calculate_age(dob_str):
         try:
             dob = datetime.fromisoformat(dob_str.rstrip("Z"))
@@ -61,7 +46,7 @@ async def get_user_details(user_id: str) -> dict:
     url = "https://api.fithack.ae/v1/customers"
     headers = {
         "accept": "*/*",
-        "x-api-key": load_db_config()
+        "x-api-key": db_x_api_key
     }
     
     try:
@@ -95,14 +80,14 @@ async def get_user_details(user_id: str) -> dict:
         print(f"Error fetching user details: {e}")
         return {}
 
-async def get_session_history(session_id: str) -> Tuple[Optional[str], str]:
+async def get_session_history(db_x_api_key, session_id: str) -> Tuple[Optional[str], str]:
     if not session:
         initialize_http_session()
     
     url = f"https://api.fithack.ae/v1/chat/history/{session_id}"
     headers = {
         "accept": "*/*",
-        "x-api-key": load_db_config()
+        "x-api-key": db_x_api_key
     }
     
     try:
@@ -127,14 +112,14 @@ async def get_session_history(session_id: str) -> Tuple[Optional[str], str]:
         print(f"Error fetching session history: {e}")
         return None, ""
 
-async def get_user_chat_history(clientUserId: str) -> Tuple[Optional[str], str]:
+async def get_user_chat_history(db_x_api_key, clientUserId: str) -> Tuple[Optional[str], str]:
     if not session:
         initialize_http_session()
     
     url = f"https://api.fithack.ae/v1/chat/users/{clientUserId}/sessions"
     headers = {
         "accept": "*/*",
-        "x-api-key": load_db_config()
+        "x-api-key": db_x_api_key
     }
     
     try:
@@ -146,7 +131,7 @@ async def get_user_chat_history(clientUserId: str) -> Tuple[Optional[str], str]:
                 sessionIds = chatSessions_data.get("sessionIds", [])
 
                 for each_session_id in sessionIds:
-                    userId, message = await get_session_history(each_session_id)
+                    userId, message = await get_session_history(db_x_api_key, each_session_id)
                     if userId == clientUserId and message:
                         lines = message.strip().split("\n")
                         for line in lines:
@@ -164,14 +149,14 @@ async def get_user_chat_history(clientUserId: str) -> Tuple[Optional[str], str]:
         print(f"Error fetching session history: {e}")
         return ""    
 
-async def get_user_personality_traits(userId: str) -> List[Dict]:
+async def get_user_personality_traits(db_x_api_key, userId: str) -> List[Dict]:
     if not session:
         initialize_http_session()
     
     url = f"https://api.fithack.ae/v1/personality-traits/user/{userId}"
     headers = {
         "accept": "*/*",
-        "x-api-key": load_db_config()
+        "x-api-key": db_x_api_key
     }
     
     try:
@@ -239,11 +224,7 @@ async def get_user_personality_traits(userId: str) -> List[Dict]:
         print(f"Error fetching personality traits: {e}")
         return []
 
-async def save_personality_traits(userId: str, traits: List[Dict], context: str = "default") -> bool:
-    """
-    Save personality traits to the API with redundancy handling and versioning
-    Enhanced to handle new users properly and empty personality databases
-    """
+async def save_personality_traits(db_x_api_key, userId: str, traits: List[Dict], context: str = "default") -> bool:
     if not userId:
         print("No userId provided - cannot save personality traits")
         return False
@@ -261,11 +242,11 @@ async def save_personality_traits(userId: str, traits: List[Dict], context: str 
     headers = {
         "accept": "*/*",
         "content-type": "application/json",
-        "x-api-key": load_db_config()
+        "x-api-key": db_x_api_key
     }
     
     try:
-        existing_traits = await get_user_personality_traits(userId)
+        existing_traits = await get_user_personality_traits(db_x_api_key, userId)
         print(f"Found {len(existing_traits)} existing traits for user {userId}")
         
         existing_trait_map = {trait.get('trait'): trait for trait in existing_traits if isinstance(trait, dict) and trait.get('trait')}
@@ -350,7 +331,6 @@ async def save_personality_traits(userId: str, traits: List[Dict], context: str 
                 print(f"Failed to save any personality traits for user {userId}")
                 return False
         else:
-            # This happens when all traits are filtered out due to redundancy
             is_new_user = len(existing_traits) == 0
             if is_new_user:
                 print(f"Warning: New user {userId} but no traits to save - this might indicate an analysis issue")
@@ -410,7 +390,7 @@ def analyze_personality_from_conversation(conversation_history: List[Dict]) -> L
 
 personality_cache = {}
 
-async def get_personality_context(userId: str) -> str:
+async def get_personality_context(db_x_api_key, userId: str) -> str:
     if not userId:
         return "No user ID available - starting fresh conversation. "
     
@@ -421,7 +401,7 @@ async def get_personality_context(userId: str) -> str:
         current_time - personality_cache[cache_key]['timestamp'] < 300):  # 5 minute cache
         return personality_cache[cache_key]['context']
     
-    traits = await get_user_personality_traits(userId)
+    traits = await get_user_personality_traits(db_x_api_key, userId)
     
     if not traits:
         context = "New user profile - personality insights will be developed through our conversations. "
@@ -689,7 +669,7 @@ async def get_chatbot_response(conversation_history: List[Dict[str, str]], clien
         print(f"\nError occurred: {str(e)}")
         return "I apologize, but I encountered an issue. Please try again."
 
-async def update_personality_traits_background(userId: str, conversation_history: List[Dict], sessionId: str, message_count: int):
+async def update_personality_traits_background(db_x_api_key, userId: str, conversation_history: List[Dict], sessionId: str, message_count: int):
     if not userId:
         print("Cannot update personality traits - no userId provided")
         return False
@@ -704,7 +684,7 @@ async def update_personality_traits_background(userId: str, conversation_history
             return False
         
         context = f"session-{sessionId}-msg{message_count}-auto"
-        success = await save_personality_traits(userId, personality_traits, context)
+        success = await save_personality_traits(db_x_api_key, userId, personality_traits, context)
         
         if success:
             print(f"Background personality update successful for user {userId} at message {message_count}")
@@ -717,13 +697,13 @@ async def update_personality_traits_background(userId: str, conversation_history
         print(f"Error in background personality update for user {userId}: {e}")
         return False
 
-async def safe_personality_save(userId: str, conversation_history: List[Dict], sessionId: str, message_count: int, max_retries: int = 2):
+async def safe_personality_save(db_x_api_key, userId: str, conversation_history: List[Dict], sessionId: str, message_count: int, max_retries: int = 2):
     if not userId or not conversation_history:
         return False
     
     for attempt in range(max_retries + 1):
         try:
-            save_task = update_personality_traits_background(userId, conversation_history, sessionId, message_count)
+            save_task = update_personality_traits_background(db_x_api_key, userId, conversation_history, sessionId, message_count)
             success = await asyncio.wait_for(save_task, timeout=5.0) 
             
             if success:
@@ -746,14 +726,22 @@ async def safe_personality_save(userId: str, conversation_history: List[Dict], s
 
 async def handle_websocket(websocket):
     try:
-        api_key = load_openai_api_key()
-        if not api_key:
+        openai_api_key = os.getenv('OPENAI_API_KEY')
+        if not openai_api_key:
             raise ValueError("OPENAI_API_KEY not found in config")
-        client = OpenAI(api_key=api_key)
+        client = OpenAI(api_key=openai_api_key)
     except Exception as e:
         await websocket.send(json.dumps({
             "error": f"Error initializing OpenAI client: {str(e)}"
         }))
+    try:
+        db_x_api_key = os.getenv('DB_X_API_KEY')
+        if not db_x_api_key:
+            raise ValueError("DB_X_API_KEY not found in config")
+    except Exception as e:
+        await websocket.send(json.dumps({
+            "error": f"Error initializing DB X-API client: {str(e)}"
+        }))    
         return
 
     conversation_history = []
@@ -774,18 +762,18 @@ async def handle_websocket(websocket):
             if not is_initialized:
                 user_personality_context = ""
                 if clientUserId:  
-                    user_personality_context = await get_personality_context(clientUserId)    
+                    user_personality_context = await get_personality_context(db_x_api_key, clientUserId)    
 
                 if sessionId:
-                    history_task = get_session_history(sessionId)
+                    history_task = get_session_history(db_x_api_key, sessionId)
                     userId, session_history_summary = await history_task
                     if userId:
-                        user_details = await get_user_details(userId)
+                        user_details = await get_user_details(db_x_api_key, userId)
                 else:       
-                    history_task = get_user_chat_history(clientUserId)
+                    history_task = get_user_chat_history(db_x_api_key, clientUserId)
                     session_history_summary = await history_task
                     userId = clientUserId
-                    user_details = await get_user_details(userId)
+                    user_details = await get_user_details(db_x_api_key, userId)
                 
                 conversation_history = await initialize_conversation(user_details, user_personality_context, session_history_summary, userId)
                 is_initialized = True
@@ -794,7 +782,7 @@ async def handle_websocket(websocket):
                 if userId and len(conversation_history) > 2:
                     try:
                         print("Performing final personality analysis before exit...")
-                        final_success = await safe_personality_save(userId, conversation_history, sessionId, message_count)
+                        final_success = await safe_personality_save(db_x_api_key, userId, conversation_history, sessionId, message_count)
                         if final_success:
                             print(f"Final personality analysis saved for user {userId}")
                         else:
@@ -820,11 +808,13 @@ async def handle_websocket(websocket):
         
             if userId and len(conversation_history) >= 3: 
                 print(f"Triggering personality save for message #{message_count}")
-                asyncio.create_task(safe_personality_save(userId, conversation_history, sessionId, message_count))
+                asyncio.create_task(safe_personality_save(db_x_api_key, userId, conversation_history, sessionId, message_count))
             
             chatbot_reply = await get_chatbot_response(conversation_history, client)
             
             await websocket.send(json.dumps({
+                "userId": userId,
+                "sessionId": sessionId,
                 "message": chatbot_reply,
                 "userMessage": user_input,
                 "type": "response"
@@ -837,7 +827,7 @@ async def handle_websocket(websocket):
         if userId and len(conversation_history) > 2:
             try:
                 print("Saving personality traits after unexpected disconnect...")
-                disconnect_success = await safe_personality_save(userId, conversation_history, sessionId, message_count)
+                disconnect_success = await safe_personality_save(db_x_api_key, userId, conversation_history, sessionId, message_count)
                 if disconnect_success:
                     print(f"Disconnect personality analysis saved for user {userId}")
                 else:
@@ -857,7 +847,7 @@ async def handle_websocket(websocket):
         if userId and len(conversation_history) > 2:
             try:
                 print("Final cleanup - attempting to save personality traits...")
-                cleanup_success = await safe_personality_save(userId, conversation_history, sessionId, message_count)
+                cleanup_success = await safe_personality_save(db_x_api_key, userId, conversation_history, sessionId, message_count)
                 if cleanup_success:
                     print(f"Cleanup personality analysis saved for user {userId}")
             except Exception as e:
