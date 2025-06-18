@@ -4,12 +4,10 @@ import websockets
 import asyncio
 import json
 import aiohttp
-import configparser
 from datetime import datetime
 from openai import OpenAI
 import uuid
 import time
-from functools import lru_cache
 
 session = None
 
