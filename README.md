@@ -75,6 +75,20 @@ Connect to the WebSocket server at:
 ws://localhost:8765
 ```
 
+### Run locally in docker
+
+```bash
+docker build -t parce-backend .
+docker run -it -p 8080:8080 --env-file .env --name parce-container parce-backend
+```
+
+If the container is running, you can view its logs with:
+
+```bash
+docker logs -f parce-container
+```
+
+
 ## Google Cloud Run Deployment
 
 ### Prerequisites for Deployment
