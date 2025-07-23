@@ -913,7 +913,7 @@ async def handle_websocket(websocket):
     try:
         async for message in websocket:
             data = json.loads(message)
-            clientUserId = data.get("userId", "564c0aec-49fe-4cec-ab72-fee6e4a76139")
+            clientUserId = data.get("userId", "")
             sessionId = data.get("sessionId", "")
             user_input = data.get("message", "").strip()
 
