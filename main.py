@@ -77,7 +77,7 @@ async def get_user_details(db_x_api_key, user_id: str) -> dict:
     if not session:
         await initialize_http_session()
 
-    url = "https://api.fithack.ae/v1/customers"
+    url = "https://api.fithack.ae/v1/customers/{user_id}/profile"
     headers = {
         "accept": "*/*",
         "x-api-key": db_x_api_key
@@ -86,25 +86,24 @@ async def get_user_details(db_x_api_key, user_id: str) -> dict:
     try:
         async with session.get(url, headers=headers) as response:
             if response.status == 200:
-                customers = await response.json()
-                for customer in customers:
-                    userId = customer.get('user', {}).get('id') if isinstance(customer.get('user'), dict) else None
-                    if userId == user_id:
-                        result = {
-                            "name": customer.get("name"),
-                            "gender": customer.get("gender"),
-                            "weight": customer.get("weight"),
-                            "height": customer.get("height"),
-                            "city": customer.get("city"),
-                            "languages": customer.get("languages"),
-                            "conditions": customer.get("conditions"),
-                            "hypertension": customer.get("hypertension"),
-                            "allergies": customer.get("allergies"),
-                            "injuries": customer.get("injuries"),
-                        }
-                        dob = customer.get("dateOfBirth")
-                        result["age"] = calculate_age(dob) if dob else None
-                        return result
+                user_profile = await response.json()
+                userId = user_profile.get('user', {}).get('id') if isinstance(user_profile.get('user'), dict) else None
+                if userId == user_id:
+                    result = {
+                        "name": user_profile.get("name"),
+                        "gender": user_profile.get("gender"),
+                        "weight": user_profile.get("weight"),
+                        "height": user_profile.get("height"),
+                        "city": user_profile.get("city"),
+                        "languages": user_profile.get("languages"),
+                        "conditions": user_profile.get("conditions"),
+                        "hypertension": user_profile.get("hypertension"),
+                        "allergies": user_profile.get("allergies"),
+                        "injuries": user_profile.get("injuries"),
+                    }
+                    dob = user_profile.get("dateOfBirth")
+                    result["age"] = calculate_age(dob) if dob else None
+                    return result
                 print(f"No user found with userId: {user_id}")
                 return {}
             else:
@@ -913,26 +912,27 @@ async def handle_websocket(websocket):
     try:
         async for message in websocket:
             data = json.loads(message)
-            clientUserId = data.get("userId", "")
+            clientUserId = data.get("userId", "e71f7de2-07f9-4397-98e0-1cd8ea5e88a9")
             sessionId = data.get("sessionId", "")
             user_input = data.get("message", "").strip()
 
             if not is_initialized:
-                user_personality_context = ""
-                if clientUserId:
-                    user_personality_context = await get_personality_context(db_x_api_key, clientUserId)
-                    user_ppa360_remark = await get_ppa360_remark(db_x_api_key, clientUserId)
+                if clientUserId != "00000000-0000-0000-0000-000000000000" and sessionId != "00000000-0000-0000-0000-000000000000":
+                    user_personality_context = ""
+                    if clientUserId:
+                        user_personality_context = await get_personality_context(db_x_api_key, clientUserId)
+                        user_ppa360_remark = await get_ppa360_remark(db_x_api_key, clientUserId)
 
-                if sessionId:
-                    history_task = get_session_history(db_x_api_key, sessionId)
-                    userId, session_history_summary = await history_task
-                    if userId:
+                    if sessionId:
+                        history_task = get_session_history(db_x_api_key, sessionId)
+                        userId, session_history_summary = await history_task
+                        if userId:
+                            user_details = await get_user_details(db_x_api_key, userId)
+                    else:
+                        history_task = get_user_chat_history(db_x_api_key, clientUserId)
+                        session_history_summary = await history_task
+                        userId = clientUserId
                         user_details = await get_user_details(db_x_api_key, userId)
-                else:
-                    history_task = get_user_chat_history(db_x_api_key, clientUserId)
-                    session_history_summary = await history_task
-                    userId = clientUserId
-                    user_details = await get_user_details(db_x_api_key, userId)
 
                 conversation_history = await initialize_conversation(user_details, user_personality_context, user_ppa360_remark, session_history_summary, userId)
                 is_initialized = True
