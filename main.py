@@ -65,7 +65,7 @@ def cache_with_ttl(cache_dict, ttl=300):
     return decorator        
 
 @cache_with_ttl(user_cache, 300)
-async def get_user_details(db_x_api_key, user_id: str) -> dict:
+async def get_user_details(db_x_api_key, clientUserId: str) -> dict:
     def calculate_age(dob_str):
         try:
             dob = datetime.fromisoformat(dob_str.rstrip("Z"))
@@ -77,7 +77,7 @@ async def get_user_details(db_x_api_key, user_id: str) -> dict:
     if not session:
         await initialize_http_session()
 
-    url = "https://api.fithack.ae/v1/customers/{user_id}/profile"
+    url = f"https://api.fithack.ae/v1/customers/{clientUserId}/profile"
     headers = {
         "accept": "*/*",
         "x-api-key": db_x_api_key
@@ -87,25 +87,21 @@ async def get_user_details(db_x_api_key, user_id: str) -> dict:
         async with session.get(url, headers=headers) as response:
             if response.status == 200:
                 user_profile = await response.json()
-                userId = user_profile.get('user', {}).get('id') if isinstance(user_profile.get('user'), dict) else None
-                if userId == user_id:
-                    result = {
-                        "name": user_profile.get("name"),
-                        "gender": user_profile.get("gender"),
-                        "weight": user_profile.get("weight"),
-                        "height": user_profile.get("height"),
-                        "city": user_profile.get("city"),
-                        "languages": user_profile.get("languages"),
-                        "conditions": user_profile.get("conditions"),
-                        "hypertension": user_profile.get("hypertension"),
-                        "allergies": user_profile.get("allergies"),
-                        "injuries": user_profile.get("injuries"),
-                    }
-                    dob = user_profile.get("dateOfBirth")
-                    result["age"] = calculate_age(dob) if dob else None
-                    return result
-                print(f"No user found with userId: {user_id}")
-                return {}
+                result = {
+                    "name": user_profile.get("name"),
+                    "gender": user_profile.get("gender"),
+                    "weight": user_profile.get("weight"),
+                    "height": user_profile.get("height"),
+                    "city": user_profile.get("city"),
+                    "languages": user_profile.get("languages"),
+                    "conditions": user_profile.get("conditions"),
+                    "hypertension": user_profile.get("hypertension"),
+                    "allergies": user_profile.get("allergies"),
+                    "injuries": user_profile.get("injuries"),
+                }
+                dob = user_profile.get("dateOfBirth")
+                result["age"] = calculate_age(dob) if dob else None
+                return result
             else:
                 print(f"Request failed with status code {response.status}")
                 return {}
@@ -254,7 +250,7 @@ async def get_ppa360_remark(db_x_api_key, userId: str) -> List[Dict]:
                 user_ppa360_df = user_ppa360_df[user_ppa360_df['deletedAt'].isnull()]
                 user_ppa360_df['user_ppa360_summary'] = user_ppa360_df['responses'].apply(generate_summary)
                 user_ppa360_df['updatedAt'] = pd.to_datetime(user_ppa360_df['updatedAt'])
-                user_ppa360_df[['cust_id', 'updatedAt', 'user_ppa360_summary']]
+                user_ppa360_df[['updatedAt', 'user_ppa360_summary']]
                 latest_row = user_ppa360_df.sort_values('updatedAt', ascending=False).iloc[0]
                 return latest_row['user_ppa360_summary']
             else:
@@ -761,7 +757,7 @@ async def initialize_conversation(user_details, personality_context, user_ppa360
     - {health_context}
     - User Personality Trait: {personality_context}
     - User PPA 360 Service Provider Remark: {user_ppa360_remark}
-    - User Session history: {session_history_summary}
+    - User's Previous 30 messages-conversation history with parce for context: {session_history_summary}
 
     USER PPA-360 Service Provider Remark INTEGRATION INSTRUCTION:
     - You have access to a high-quality PPA-360 Service Provider Remark that encapsulates key psychological insights about the user (e.g., triggers, emotional needs, values, attachment style, patterns).
@@ -916,22 +912,24 @@ async def handle_websocket(websocket):
             user_input = data.get("message", "").strip()
 
             if not is_initialized:
-                if clientUserId != "00000000-0000-0000-0000-000000000000" and sessionId != "00000000-0000-0000-0000-000000000000":
+                user_details = user_personality_context = user_ppa360_remark = session_history_summary = userId = ""
+                if (
+                        (clientUserId != "00000000-0000-0000-0000-000000000000" and sessionId != "00000000-0000-0000-0000-000000000000") or
+                        (clientUserId != "" and sessionId != "")
+                    ):
                     user_personality_context = ""
                     if clientUserId:
+                        user_details = await get_user_details(db_x_api_key, clientUserId)
                         user_personality_context = await get_personality_context(db_x_api_key, clientUserId)
                         user_ppa360_remark = await get_ppa360_remark(db_x_api_key, clientUserId)
 
                     if sessionId:
                         history_task = get_session_history(db_x_api_key, sessionId)
                         userId, session_history_summary = await history_task
-                        if userId:
-                            user_details = await get_user_details(db_x_api_key, userId)
                     else:
                         history_task = get_user_chat_history(db_x_api_key, clientUserId)
                         session_history_summary = await history_task
                         userId = clientUserId
-                        user_details = await get_user_details(db_x_api_key, userId)
 
                 conversation_history = await initialize_conversation(user_details, user_personality_context, user_ppa360_remark, session_history_summary, userId)
                 is_initialized = True
