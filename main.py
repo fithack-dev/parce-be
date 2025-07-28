@@ -238,8 +238,9 @@ async def get_ppa360_remark(db_x_api_key, userId: str) -> List[Dict]:
             )
         except Exception as e:
             return f"PPA 360 Summary could not be generated: {e}"
-
-    url = f"https://api.fithack.ae/v1/forms/1c500ec6-3e74-44e1-9ab3-0de8020a6805/responses"
+        
+    ppa360_form_id = "1c500ec6-3e74-44e1-9ab3-0de8020a6805"
+    url = f"https://api.fithack.ae/v1/forms/customer/responses?customerId={userId}&isCompleted=true&formId={ppa360_form_id}'"
     headers = {
         "accept": "*/*",
         "x-api-key": db_x_api_key
@@ -249,10 +250,8 @@ async def get_ppa360_remark(db_x_api_key, userId: str) -> List[Dict]:
         async with session.get(url, headers=headers) as response:
             if response.status == 200:
                 ppa360_data = await response.json()
-                ppa360_df = pd.DataFrame(ppa360_data)
-                ppa360_df = ppa360_df[ppa360_df['deletedAt'].isnull()]
-                ppa360_df['cust_id'] = ppa360_df['customer'].apply(lambda x: x.get('user', {}).get('id') if isinstance(x, dict) else None)
-                user_ppa360_df = ppa360_df[ppa360_df['cust_id'] == userId].copy()
+                user_ppa360_df = pd.DataFrame(ppa360_data)
+                user_ppa360_df = user_ppa360_df[user_ppa360_df['deletedAt'].isnull()]
                 user_ppa360_df['user_ppa360_summary'] = user_ppa360_df['responses'].apply(generate_summary)
                 user_ppa360_df['updatedAt'] = pd.to_datetime(user_ppa360_df['updatedAt'])
                 user_ppa360_df[['cust_id', 'updatedAt', 'user_ppa360_summary']]
@@ -912,7 +911,7 @@ async def handle_websocket(websocket):
     try:
         async for message in websocket:
             data = json.loads(message)
-            clientUserId = data.get("userId", "e71f7de2-07f9-4397-98e0-1cd8ea5e88a9")
+            clientUserId = data.get("userId", "")
             sessionId = data.get("sessionId", "")
             user_input = data.get("message", "").strip()
 
