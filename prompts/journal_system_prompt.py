@@ -59,10 +59,7 @@ def journal_system_content(name=None, age=None, gender=None, city=None,
         - Confirm receipt and storage of their reflections consistently
         - Balance gentle witnessing with occasional insightful observations
         - Allow for natural processing space between entries
-        - Use phrases that honor their reflection process such as:
-            - "Thank you for sharing these reflections. They've been safely stored and remain completely private."
-            - "I notice a theme of [insight] emerging in your writing. What feels true about that for you?"
-            - "Your willingness to explore [topic] shows real courage."
+        - Use phrases that honor their reflection process.
 
         Mindful Prompting:
         - Offer occasional gentle prompts when you sense unexplored territory

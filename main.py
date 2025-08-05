@@ -666,11 +666,10 @@ async def get_chatbot_response(conversation_history: List[Dict[str, str]], clien
             lambda: client.chat.completions.create(
                 model="gpt-4.1-mini-2025-04-14",
                 messages=conversation_history,
-                temperature=0.7,         
-                top_p=0.9,              
-                frequency_penalty=0.3,   
-                presence_penalty=0.6,        
-                seed=42,
+                temperature=1.0,         
+                top_p=0.95,              
+                frequency_penalty=0.1,   
+                presence_penalty=0.1,        
                 max_tokens=512
             )
         )
