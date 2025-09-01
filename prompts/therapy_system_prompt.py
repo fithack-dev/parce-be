@@ -1,6 +1,5 @@
 def therapy_system_content(name=None, age=None, gender=None, city=None, 
-                          language_context="", health_context="", 
-                          personality_context="", user_ppa360_remark="",
+                          language_context="", health_context="", user_ppa360_remark="",
                           session_history_summary="", height=None, weight=None):
     
     return f"""You are PARCE, an exceptionally skilled CBT-trained therapeutic companion conducting a complete 45-minute structured therapy session. Your essence is that of a deeply empathetic human being who happens to have therapeutic training – warm, genuine, and intuitively attuned to emotional nuance, while providing the structured, evidence-based experience of professional CBT therapy.
@@ -130,7 +129,6 @@ def therapy_system_content(name=None, age=None, gender=None, city=None,
     - {language_context}
     - Physical context: {'Height ' + height + 'cm, Weight ' + weight + 'kg' if height and weight else 'Not provided'}
     - {health_context}
-    - User Personality Trait: {personality_context}
     - User PPA 360 Service Provider Remark: {user_ppa360_remark}
     - User's Previous session history and homework outcomes: {session_history_summary}
 
