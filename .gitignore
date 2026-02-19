@@ -2,4 +2,4 @@ secrets/
 logs/
 .env
 venv
-BACKUPMAI.py
+BACKUPMAIN.py
