@@ -5,6 +5,7 @@ import time
 
 import websockets
 from openai import OpenAI
+from utils.helpers import get_date_range_utc
 
 from contexts import (
     get_user_details,
@@ -51,14 +52,12 @@ async def handle_websocket(websocket):
     try:
         async for message in websocket:
             data = json.loads(message)
-            clientUserId = data.get("userId", "91d1e4dc-fcd4-466c-8967-8aa1f066f62b")
+            clientUserId = data.get("userId", "")
             sessionId = data.get("sessionId", "")
             user_input = data.get("message", "").strip()
             parce_chatMode = data.get("parceChatMode", "")
 
-            # startDate, endDate = get_date_range_utc()
-            startDate = "2025-11-01"
-            endDate = "2025-12-01"
+            startDate, endDate = get_date_range_utc()
             print("startDate: ", startDate)
             print("endDate: ", endDate)
 
