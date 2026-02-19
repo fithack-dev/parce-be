@@ -1,0 +1,2 @@
+from .privateConfession_system_prompt import privateConfession_system_content
+from .quickSupport_system_prompt import quickSupport_system_content

@@ -1,3 +1,5 @@
 secrets/
 logs/
 .env
+venv
+BACKUPMAI.py
